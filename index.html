@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>UC Pathogenesis — Mechanism Interconnection Network</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #ffffff;
+    --bg2: #f5f4f0;
+    --bg3: #eeede8;
+    --text: #1a1a18;
+    --text2: #5f5e5a;
+    --text3: #888780;
+    --border: rgba(0,0,0,0.12);
+    --border2: rgba(0,0,0,0.2);
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1a1a18;
+      --bg2: #242422;
+      --bg3: #2e2e2c;
+      --text: #e8e6de;
+      --text2: #9c9a92;
+      --text3: #6e6c66;
+      --border: rgba(255,255,255,0.1);
+      --border2: rgba(255,255,255,0.18);
+    }
+  }
+
+  body {
+    font-family: var(--font);
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 32px 24px 48px;
+    max-width: 860px;
+    margin: 0 auto;
+  }
+
+  header {
+    margin-bottom: 28px;
+    border-bottom: 0.5px solid var(--border2);
+    padding-bottom: 20px;
+  }
+
+  header h1 {
+    font-size: 20px;
+    font-weight: 500;
+    color: var(--text);
+    margin-bottom: 6px;
+    letter-spacing: -0.01em;
+  }
+
+  header p {
+    font-size: 13px;
+    color: var(--text2);
+    line-height: 1.6;
+  }
+
+  #canvas-wrap {
+    width: 100%;
+    position: relative;
+    background: var(--bg2);
+    border: 0.5px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+
+  canvas {
+    display: block;
+    width: 100%;
+    cursor: pointer;
+  }
+
+  #tooltip {
+    position: absolute;
+    pointer-events: none;
+    background: var(--bg);
+    border: 0.5px solid var(--border2);
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-family: var(--font);
+    font-size: 12px;
+    color: var(--text);
+    max-width: 230px;
+    line-height: 1.55;
+    opacity: 0;
+    transition: opacity .15s;
+    z-index: 10;
+  }
+
+  #tooltip strong { font-size: 13px; font-weight: 500; }
+  #tooltip .tip-desc { color: var(--text2); margin-top: 4px; display: block; }
+  #tooltip .tip-conns { color: var(--text3); margin-top: 8px; font-size: 11px; display: block; }
+
+  #legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 20px;
+    padding: 12px 16px 14px;
+    font-size: 12px;
+    color: var(--text2);
+    border-top: 0.5px solid var(--border);
+  }
+
+  .leg-item { display: flex; align-items: center; gap: 6px; }
+  .leg-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+
+  #instructions {
+    margin-top: 14px;
+    font-size: 12px;
+    color: var(--text3);
+    text-align: center;
+  }
+
+  #detail-panel {
+    margin-top: 24px;
+    background: var(--bg2);
+    border: 0.5px solid var(--border);
+    border-radius: 10px;
+    padding: 18px 20px;
+    min-height: 80px;
+    display: none;
+  }
+
+  #detail-panel.visible { display: block; }
+  #detail-panel h2 { font-size: 15px; font-weight: 500; margin-bottom: 6px; }
+  #detail-panel p { font-size: 13px; color: var(--text2); line-height: 1.6; }
+  #detail-panel .connections { margin-top: 10px; font-size: 12px; color: var(--text3); }
+  #detail-panel .connections span { color: var(--text2); }
+
+  footer {
+    margin-top: 36px;
+    border-top: 0.5px solid var(--border);
+    padding-top: 16px;
+    font-size: 11px;
+    color: var(--text3);
+    line-height: 1.6;
+  }
+
+  footer strong { color: var(--text2); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>UC pathogenesis — mechanism interconnection network</h1>
+  <p>Node size reflects pathogenic centrality. Edge weight reflects strength of interaction. Hover or click any node to explore connections.</p>
+</header>
+
+<div id="canvas-wrap">
+  <canvas id="c" aria-label="Interactive network diagram of UC pathogenesis mechanisms"></canvas>
+  <div id="tooltip">
+    <strong id="tip-title"></strong>
+    <span id="tip-desc" class="tip-desc"></span>
+    <span id="tip-conns" class="tip-conns"></span>
+  </div>
+  <div id="legend">
+    <div class="leg-item"><div class="leg-dot" style="background:#D85A30"></div>Barrier &amp; innate core</div>
+    <div class="leg-item"><div class="leg-dot" style="background:#7F77DD"></div>Adaptive immune &amp; cytokines</div>
+    <div class="leg-item"><div class="leg-dot" style="background:#1D9E75"></div>Microbiome &amp; genetics</div>
+    <div class="leg-item"><div class="leg-dot" style="background:#BA7517"></div>Metabolic &amp; environmental</div>
+    <div class="leg-item" style="margin-left:auto; display:flex; align-items:center; gap:6px">
+      <svg width="36" height="12" style="overflow:visible">
+        <line x1="0" y1="6" x2="14" y2="6" stroke="#D85A30" stroke-width="2.5"/>
+        <line x1="22" y1="6" x2="36" y2="6" stroke="#888780" stroke-width="1.5" stroke-dasharray="3 2"/>
+      </svg>
+      <span>strong / weak link</span>
+    </div>
+  </div>
+</div>
+
+<p id="instructions">Click a node to pin details below ↓</p>
+
+<div id="detail-panel">
+  <h2 id="dp-title"></h2>
+  <p id="dp-desc"></p>
+  <div class="connections" id="dp-conns"></div>
+</div>
+
+<footer>
+  <strong>Key interactions:</strong> Epithelial barrier dysfunction is the proximate initiating event, triggering innate immune activation via TLR/NFκB. The adaptive Th2/Th17 response and cytokine milieu (TNF-α, IL-6, IL-1β, IL-33) form a self-amplifying loop that sustains chronicity. Microbiome dysbiosis (↓ butyrate producers) and genetic susceptibility (HLA-DRB1, IL23R, CARD9) are upstream modulators. Oxidative stress and environmental factors act as peripheral amplifiers. Node size ∝ pathogenic centrality in current literature (2020–2025).
+</footer>
+
+<script>
+const nodes = [
+  {id:0, label:"Epithelial\nbarrier",    full:"Epithelial barrier dysfunction",   desc:"Tight junction disruption, mucus layer loss, antigen translocation — the proximate initiating lesion of UC.", color:"#D85A30", r:34, x:0.5,  y:0.17},
+  {id:1, label:"Innate\nimmunity",        full:"Innate immune activation",          desc:"TLR/NLR signalling, macrophage & neutrophil overactivation, NFκB axis — translates barrier breach into tissue destruction.", color:"#D85A30", r:30, x:0.2,  y:0.37},
+  {id:2, label:"Adaptive\nTh2/Th17",     full:"Adaptive immune polarisation",      desc:"IL-13 from NKT cells drives epithelial apoptosis (Th2). IL-17A, IL-22 (Th17). Impaired Treg suppression allows unchecked inflammation.", color:"#7F77DD", r:28, x:0.79, y:0.33},
+  {id:3, label:"Cytokine\nmilieu",        full:"Pro-inflammatory cytokine milieu",  desc:"TNF-α, IL-6, IL-1β, IL-33, TSLP, S100 alarmins form a self-amplifying loop — the central hub of UC chronicity.", color:"#7F77DD", r:26, x:0.5,  y:0.5},
+  {id:4, label:"Microbiome\ndysbiosis",  full:"Gut microbiome dysbiosis",           desc:"↓ Faecalibacterium prausnitzii & butyrate producers, ↑ Proteobacteria. Microbial triggers perpetuate barrier breach and immune activation.", color:"#1D9E75", r:24, x:0.2,  y:0.67},
+  {id:5, label:"Genetic\nsusceptibility",full:"Genetic susceptibility",             desc:"HLA-DRB1, IL23R, CARD9, ECM1, CDH1 — >200 GWAS loci. Shapes barrier integrity, immune regulation, and microbial sensing.", color:"#1D9E75", r:22, x:0.79, y:0.69},
+  {id:6, label:"Oxidative\nstress",      full:"Oxidative stress & mitochondria",   desc:"ROS overproduction disrupts tight junctions, amplifies NFκB signalling, and impairs colonocyte energy metabolism.", color:"#BA7517", r:18, x:0.36, y:0.86},
+  {id:7, label:"Environment\n& epigenetics",full:"Environmental & epigenetic modifiers", desc:"Diet, smoking cessation, antibiotics, DNA methylation changes. Shapes microbiome composition and modulates genetic risk.", color:"#BA7517", r:17, x:0.67, y:0.88},
+];
+
+const edges = [
+  {a:0,b:1,w:3,bi:true,  label:"barrier breach → TLR activation"},
+  {a:0,b:2,w:2,bi:false, label:"IL-13 drives epithelial apoptosis"},
+  {a:0,b:3,w:2,bi:true,  label:"alarmin / cytokine release"},
+  {a:1,b:3,w:3,bi:true,  label:"cytokine production & amplification"},
+  {a:1,b:2,w:2,bi:true,  label:"antigen presentation to T cells"},
+  {a:2,b:3,w:3,bi:true,  label:"IL amplification loop"},
+  {a:3,b:0,w:2,bi:false, label:"cytokines degrade barrier"},
+  {a:4,b:0,w:2,bi:true,  label:"microbial translocation"},
+  {a:4,b:1,w:2,bi:true,  label:"TLR ligands from dysbiotic flora"},
+  {a:4,b:3,w:1,bi:false, label:"SCFA / metabolite signalling"},
+  {a:5,b:0,w:2,bi:false, label:"CDH1/claudin gene variants"},
+  {a:5,b:1,w:2,bi:false, label:"TLR/NOD gene variants"},
+  {a:5,b:2,w:2,bi:false, label:"IL23R / HLA risk alleles"},
+  {a:5,b:4,w:1,bi:false, label:"microbial sensing variants"},
+  {a:6,b:0,w:2,bi:true,  label:"ROS disrupts tight junctions"},
+  {a:6,b:3,w:1,bi:true,  label:"ROS amplifies NFκB"},
+  {a:7,b:4,w:2,bi:false, label:"diet shapes microbiome"},
+  {a:7,b:5,w:1,bi:false, label:"epigenetic modulation of risk loci"},
+  {a:7,b:0,w:1,bi:false, label:"dietary epithelial effects"},
+];
+
+const cvs = document.getElementById('c');
+const ctx = cvs.getContext('2d');
+const tip = document.getElementById('tooltip');
+const dp  = document.getElementById('detail-panel');
+
+const W = 720, H = 580;
+
+function dpr(){ return window.devicePixelRatio || 1; }
+
+function resize(){
+  const d = dpr();
+  const cw = cvs.parentElement.clientWidth;
+  cvs.width  = cw * d;
+  cvs.height = H * (cw / W) * d;
+  cvs.style.height = (H * (cw / W)) + 'px';
+  ctx.setTransform(d * (cw / W), 0, 0, d * (cw / W), 0, 0);
+  draw();
+}
+
+let hovered = -1, selected = -1;
+
+function npos(n){ return { x: n.x * W, y: n.y * H }; }
+
+function arrowHead(x1,y1,x2,y2,color,alpha){
+  const dx=x2-x1, dy=y2-y1, len=Math.sqrt(dx*dx+dy*dy);
+  if(len<1) return;
+  const ux=dx/len, uy=dy/len;
+  const ax=x2-ux*10, ay=y2-uy*10;
+  const px=-uy*4, py=ux*4;
+  ctx.beginPath();
+  ctx.moveTo(ax+px, ay+py);
+  ctx.lineTo(x2, y2);
+  ctx.lineTo(ax-px, ay-py);
+  ctx.strokeStyle = color;
+  ctx.globalAlpha = alpha;
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+}
+
+function edgePt(nx,ny,nr,tx,ty){
+  const dx=tx-nx, dy=ty-ny, len=Math.sqrt(dx*dx+dy*dy);
+  if(len<1) return {x:nx,y:ny};
+  return { x: nx+(dx/len)*nr, y: ny+(dy/len)*nr };
+}
+
+function draw(){
+  ctx.clearRect(0,0,W,H);
+  const active = selected >= 0 ? selected : hovered;
+
+  edges.forEach(e => {
+    const pa = npos(nodes[e.a]), pb = npos(nodes[e.b]);
+    const sa = edgePt(pa.x, pa.y, nodes[e.a].r+2, pb.x, pb.y);
+    const sb = edgePt(pb.x, pb.y, nodes[e.b].r+2, pa.x, pa.y);
+    const hi = (active >= 0 && (e.a === active || e.b === active));
+    const alpha = active >= 0 ? (hi ? 0.9 : 0.08) : 0.5;
+    const lw = e.w===3 ? 2.5 : e.w===2 ? 1.5 : 1;
+    ctx.beginPath();
+    ctx.moveTo(sa.x, sa.y);
+    ctx.lineTo(sb.x, sb.y);
+    ctx.strokeStyle = hi ? nodes[e.a].color : '#888780';
+    ctx.globalAlpha = alpha;
+    ctx.lineWidth = hi ? lw+0.5 : lw;
+    ctx.setLineDash(e.w===1 ? [4,3] : []);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.globalAlpha = 1;
+    if(hi){
+      arrowHead(sa.x,sa.y,sb.x,sb.y, nodes[e.a].color, 0.85);
+      if(e.bi) arrowHead(sb.x,sb.y,sa.x,sa.y, nodes[e.b].color, 0.85);
+    }
+  });
+
+  nodes.forEach((n,i) => {
+    const p = npos(n);
+    const isActive = (i === active);
+    const dimmed = (active >= 0 && !isActive);
+    ctx.globalAlpha = dimmed ? 0.2 : 1;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, n.r + (isActive ? 3 : 0), 0, Math.PI*2);
+    ctx.fillStyle = n.color + '22';
+    ctx.fill();
+    ctx.strokeStyle = n.color;
+    ctx.lineWidth = isActive ? 2 : 0.8;
+    ctx.stroke();
+    ctx.globalAlpha = dimmed ? 0.2 : 1;
+    const lines = n.label.split('\n');
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = n.color;
+    ctx.font = '500 11px ' + getComputedStyle(document.body).fontFamily;
+    const lh = 13;
+    const ty = p.y - (lines.length - 1) * lh / 2;
+    lines.forEach((l,li) => ctx.fillText(l, p.x, ty + li*lh));
+    ctx.globalAlpha = 1;
+  });
+}
+
+function getHit(mx,my){
+  const rect = cvs.getBoundingClientRect();
+  const scaleX = W / rect.width, scaleY = H / rect.height;
+  const cx = (mx - rect.left) * scaleX, cy = (my - rect.top) * scaleY;
+  for(let i = nodes.length-1; i >= 0; i--){
+    const p = npos(nodes[i]);
+    const dx = cx-p.x, dy = cy-p.y;
+    if(dx*dx + dy*dy <= (nodes[i].r+8)*(nodes[i].r+8)) return i;
+  }
+  return -1;
+}
+
+function getEdgesFor(i){
+  return edges.filter(e => e.a===i || e.b===i).map(e => {
+    const other = e.a===i ? nodes[e.b] : nodes[e.a];
+    return { name: other.full, label: e.label, dir: e.a===i ? 'out' : 'in', bi: e.bi };
+  });
+}
+
+function showTooltip(i, clientX, clientY){
+  const n = nodes[i];
+  const conns = getEdgesFor(i);
+  document.getElementById('tip-title').textContent = n.full;
+  document.getElementById('tip-title').style.color = n.color;
+  document.getElementById('tip-desc').textContent = n.desc;
+  document.getElementById('tip-conns').textContent = 'Connects to: ' + conns.map(c => c.name).join(', ');
+  const wrap = document.getElementById('canvas-wrap');
+  const wr = wrap.getBoundingClientRect();
+  let lx = clientX - wr.left + 14, ly = clientY - wr.top - 10;
+  if(lx + 250 > wr.width) lx = clientX - wr.left - 250;
+  if(ly < 0) ly = 10;
+  tip.style.left = lx + 'px';
+  tip.style.top  = ly + 'px';
+  tip.style.opacity = '1';
+}
+
+function showDetailPanel(i){
+  if(i < 0){ dp.classList.remove('visible'); return; }
+  const n = nodes[i];
+  const conns = getEdgesFor(i);
+  document.getElementById('dp-title').textContent = n.full;
+  document.getElementById('dp-title').style.color = n.color;
+  document.getElementById('dp-desc').textContent = n.desc;
+  const connHtml = conns.map(c => {
+    const arrow = c.bi ? '⇄' : c.dir==='out' ? '→' : '←';
+    return `<span style="color:var(--text)">${arrow} ${c.name}</span>: ${c.label}`;
+  }).join('<br>');
+  document.getElementById('dp-conns').innerHTML = connHtml;
+  dp.classList.add('visible');
+  dp.scrollIntoView({ behavior:'smooth', block:'nearest' });
+}
+
+cvs.addEventListener('mousemove', e => {
+  const h = getHit(e.clientX, e.clientY);
+  if(h !== hovered){ hovered = h; draw(); }
+  if(h >= 0){ showTooltip(h, e.clientX, e.clientY); cvs.style.cursor = 'pointer'; }
+  else { tip.style.opacity = '0'; cvs.style.cursor = 'default'; }
+});
+
+cvs.addEventListener('mouseleave', () => {
+  hovered = -1; tip.style.opacity = '0'; draw();
+});
+
+cvs.addEventListener('click', e => {
+  const h = getHit(e.clientX, e.clientY);
+  selected = (selected === h || h < 0) ? -1 : h;
+  draw();
+  if(selected >= 0) showTooltip(selected, e.clientX, e.clientY);
+  else tip.style.opacity = '0';
+  showDetailPanel(selected);
+});
+
+window.addEventListener('resize', resize);
+resize();
+</script>
+</body>
+</html>
